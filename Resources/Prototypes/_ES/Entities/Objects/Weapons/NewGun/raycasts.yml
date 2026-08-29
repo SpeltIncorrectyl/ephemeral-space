@@ -1,0 +1,7 @@
+- type: entity
+  name: 9mm bullet
+  id: NGRaycast9mm
+  components:
+  - type: NGHitscan
+  - type: NGHitscanProjectileVisuals
+    proto: NGRaycast9mmVisuals
