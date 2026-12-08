@@ -13,10 +13,10 @@ public sealed partial class ServerHitscanSystem : HitscanSystem
             return result;
 
         // aim for the client's reported victim and see what we actually hit
-        return ComputeHitscan(gun, shooter, Transform(victim).Coordinates);
+        return ComputeHitscan(gun, shooter, Trans.ToMapCoordinates(Transform(victim).Coordinates));
     }
 
-    protected override void AfterSuccessfulHitscanRequest(EntityUid shooter, Entity<NGGunComponent, NGHitscanGunComponent> gun, EntityCoordinates target)
+    protected override void AfterSuccessfulHitscanRequest(EntityUid shooter, Entity<NGGunComponent, NGHitscanGunComponent> gun, MapCoordinates target)
     {
         // the client already did try shoot
         // now do it on the server to process things like ammo and shoot delay

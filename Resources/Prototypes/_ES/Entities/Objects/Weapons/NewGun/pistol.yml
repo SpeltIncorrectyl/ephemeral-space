@@ -29,6 +29,7 @@
   - type: ESCrosshairProvider
   - type: NGGun
     firerate: 3.5
+    semiAutomatic: true
   - type: NGHitscanGun
   - type: NGInnateHitscan
     proto: NGRaycast9mm

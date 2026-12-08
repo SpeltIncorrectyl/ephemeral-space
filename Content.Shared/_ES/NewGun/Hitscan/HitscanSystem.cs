@@ -6,13 +6,14 @@ using Robust.Shared.Physics;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
+using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 
 namespace Content.Shared._ES.NewGun.Hitscan;
 
 public abstract partial class HitscanSystem : EntitySystem
 {
-    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] protected SharedTransformSystem Trans = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private FetchGunSystem _fetch = default!;
     [Dependency] protected ShootSystem Shoot = default!;
@@ -73,17 +74,15 @@ public abstract partial class HitscanSystem : EntitySystem
     /// <summary>
     /// Compute the hitscan and find out who would be hit.
     /// </summary>
-    public HitscanResult? ComputeHitscan(Entity<NGGunComponent, NGHitscanGunComponent> gun, EntityUid user, EntityCoordinates target)
+    public HitscanResult? ComputeHitscan(Entity<NGGunComponent, NGHitscanGunComponent> gun, EntityUid user, MapCoordinates target)
     {
-        var fromCoords = Transform(user).Coordinates;
-        var from = _transform.ToMapCoordinates(fromCoords);
-        var to = _transform.ToMapCoordinates(target);
-        if (from.MapId != to.MapId)
+        var from = Trans.ToMapCoordinates(Transform(user).Coordinates);
+        if (from.MapId != target.MapId)
         {
             Log.Warning("Tried to hitscan target on another map.");
             return null;
         }
-        var direction = to.Position - from.Position;
+        var direction = target.Position - from.Position;
 
         if (SpawnHitscan(gun) is not { } hitscan)
         {
@@ -94,14 +93,12 @@ public abstract partial class HitscanSystem : EntitySystem
         if (ComputeHitscanVictim(hitscan, user, from, direction) is not { } result)
         {
             var hitPosition = from.Position + direction.Normalized() * hitscan.Comp.MaxDistance;
-            var hitMapCoords = new MapCoordinates(hitPosition, to.MapId);
-            var hitCoords = _transform.ToCoordinates(user, hitMapCoords);
+            var hitCoords = new MapCoordinates(hitPosition, target.MapId);
             Del(hitscan);
             return new HitscanResult(hitCoords, null);
         }
 
-        var hitMapCoords2 = new MapCoordinates(result.HitPos, to.MapId);
-        var hitCoords2 = _transform.ToCoordinates(user, hitMapCoords2);
+        var hitCoords2 = new MapCoordinates(result.HitPos, target.MapId);
         Del(hitscan);
         return new HitscanResult(hitCoords2, result.HitEntity);
     }
@@ -111,7 +108,7 @@ public abstract partial class HitscanSystem : EntitySystem
     /// </summary>
     public NetHitscanResult ToNetHitscan(HitscanResult result)
     {
-        return new NetHitscanResult(GetNetCoordinates(result.To), GetNetEntity(result.Victim));
+        return new NetHitscanResult(result.To, GetNetEntity(result.Victim));
     }
 
     /// <summary>
@@ -121,7 +118,7 @@ public abstract partial class HitscanSystem : EntitySystem
     /// <returns></returns>
     public HitscanResult ToLocalHitscan(NetHitscanResult result)
     {
-        return new HitscanResult(GetCoordinates(result.To), GetEntity(result.Victim));
+        return new HitscanResult(result.To, GetEntity(result.Victim));
     }
 
     /// <summary>
@@ -144,7 +141,7 @@ public abstract partial class HitscanSystem : EntitySystem
             RaiseLocalEvent(hitscan, ref ev1);
         }
 
-        var ev2 = new HitscanEvent(Transform(user).Coordinates, result.To);
+        var ev2 = new HitscanEvent(Trans.ToMapCoordinates(Transform(user).Coordinates), result.To);
         RaiseLocalEvent(hitscan, ref ev2);
 
         Del(hitscan);
@@ -177,7 +174,7 @@ public abstract partial class HitscanSystem : EntitySystem
         AfterSuccessfulHitscanRequest(shooter, hitscanGun, hitscan.To);
     }
 
-    protected virtual void AfterSuccessfulHitscanRequest(EntityUid shooter, Entity<NGGunComponent, NGHitscanGunComponent> gun, EntityCoordinates target)
+    protected virtual void AfterSuccessfulHitscanRequest(EntityUid shooter, Entity<NGGunComponent, NGHitscanGunComponent> gun, MapCoordinates target)
     {
 
     }
@@ -193,13 +190,13 @@ public abstract partial class HitscanSystem : EntitySystem
 /// The results of a hitscan, including the destination and the victim.
 /// Does not include user or start position.
 /// </summary>
-public record struct HitscanResult(EntityCoordinates To, EntityUid? Victim);
+public record struct HitscanResult(MapCoordinates To, EntityUid? Victim);
 
 /// <summary>
-/// HitscanResult with NetCoordinates and NetEntity so it can be understood by both client/server.
+/// HitscanResult with NetEntity so it can be understood by both client/server.
 /// </summary>
 [Serializable, NetSerializable]
-public record struct NetHitscanResult(NetCoordinates To, NetEntity? Victim);
+public record struct NetHitscanResult(MapCoordinates To, NetEntity? Victim);
 
 /// <summary>
 /// A message from cliet to itself/server requesting for a simulated hitscan to be applied to the world.
@@ -226,4 +223,4 @@ public record struct HitscanHitEvent(EntityUid Victim);
 /// 
 /// </summary>
 [ByRefEvent]
-public record struct HitscanEvent(EntityCoordinates From, EntityCoordinates To);
+public record struct HitscanEvent(MapCoordinates From, MapCoordinates To);

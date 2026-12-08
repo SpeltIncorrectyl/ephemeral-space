@@ -14,7 +14,7 @@ namespace Content.Client._ES.NewGun;
 /// <summary>
 /// Clienside system that listens to input and sets the trigger as pulled;
 /// </summary>
-public sealed partial class ClientGunTriggerSystem : EntitySystem
+public sealed partial class ClientGunSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPlayerManager _player = default!;
@@ -47,9 +47,6 @@ public sealed partial class ClientGunTriggerSystem : EntitySystem
         if (gun.Comp.SemiAutomatic && isTriggerAlreadyHeld)
             return;
 
-        if (_shoot.HasShotDelay(gun))
-            return;
-
         if (!TryComp<CombatModeComponent>(user, out var combatModeComp) || !combatModeComp.IsInCombatMode)
             return;
 
@@ -67,13 +64,11 @@ public sealed partial class ClientGunTriggerSystem : EntitySystem
     /// <summary>
     /// Find out where this client is aiming their gun at.
     /// </summary>
-    public EntityCoordinates? GetTarget()
+    public MapCoordinates? GetTarget()
     {
         var mousePos = _eye.PixelToMap(_inputMan.MouseScreenPosition);
         if (mousePos.MapId == MapId.Nullspace)
             return null;
-        if (_player.LocalEntity is not { } user)
-            return null;
-        return _transform.ToCoordinates(user, mousePos);
+        return mousePos;
     }
 }

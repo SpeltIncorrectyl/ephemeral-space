@@ -20,7 +20,6 @@ public sealed partial class ShootSystem : EntitySystem
     {
         if (gun.Comp.NextShoot is not { } nextShoot)
             return false;
-
         return _timing.CurTime < nextShoot;
     }
 
@@ -61,7 +60,7 @@ public sealed partial class ShootSystem : EntitySystem
         return true;
     }
 
-    public void TryShoot(Entity<NGGunComponent> gun, EntityUid user, EntityCoordinates target)
+    public void TryShoot(Entity<NGGunComponent> gun, EntityUid user, MapCoordinates target)
     {
         if (!CanShoot(gun, user))
             return;
@@ -89,4 +88,4 @@ public record struct AttemptUserShootEvent(EntityUid Gun, bool Cancelled = false
 /// Raised on a gun when shooting.
 /// </summary>
 [ByRefEvent]
-public record struct ShootEvent(EntityUid User, EntityCoordinates Target);
+public record struct ShootEvent(EntityUid User, MapCoordinates Target);
