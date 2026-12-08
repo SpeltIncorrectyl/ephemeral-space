@@ -1,7 +1,7 @@
 - type: entity
   name: handgun
   parent: BaseItem
-  id: NGBasePistol
+  id: NG9mmPistol
   description: A simple 9mm handgun.
   components:
   - type: Sprite
@@ -31,4 +31,4 @@
     firerate: 3.5
   - type: NGHitscanGun
   - type: NGInnateHitscan
-    proto: NGProjectile9mm
+    proto: NGRaycast9mm

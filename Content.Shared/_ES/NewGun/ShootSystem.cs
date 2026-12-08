@@ -70,7 +70,6 @@ public sealed partial class ShootSystem : EntitySystem
         RaiseLocalEvent(gun, ref ev3);
 
         SetShootDelay(gun);
-        Log.Debug("bang!");
     }
 }
 

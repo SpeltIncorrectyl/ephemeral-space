@@ -1,0 +1,14 @@
+- type: entity
+  id: NGRaycast9mmVisuals
+  name: 9mm bullet
+  description: If you can see this you're probably dead!
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    noRot: false
+    sprite: Objects/Weapons/Guns/Projectiles/projectiles2.rsi
+    layers:
+    - state: bullet
+      shader: unshaded
+  - type: NGProjectileVisuals
+    speed: 10

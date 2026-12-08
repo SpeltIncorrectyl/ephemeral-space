@@ -142,7 +142,6 @@ public abstract partial class HitscanSystem : EntitySystem
         {
             var ev1 = new HitscanHitEvent(victim);
             RaiseLocalEvent(hitscan, ref ev1);
-            Log.Debug($"shot {victim}");
         }
 
         var ev2 = new HitscanEvent(Transform(user).Coordinates, result.To);
