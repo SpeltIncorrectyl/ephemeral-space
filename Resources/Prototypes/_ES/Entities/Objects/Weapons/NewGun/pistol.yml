@@ -3,7 +3,6 @@
   parent: BaseItem
   id: NGBasePistol
   description: A simple 9mm handgun.
-  abstract: true
   components:
   - type: Sprite
     sprite: _ES/Objects/Weapons/Guns/9mm.rsi

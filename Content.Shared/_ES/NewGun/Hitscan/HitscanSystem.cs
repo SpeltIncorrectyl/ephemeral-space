@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Numerics;
 using Content.Shared._ES.NewGun.Fetch;
 using Robust.Shared.Map;
@@ -60,10 +61,13 @@ public abstract partial class HitscanSystem : EntitySystem
     /// Compute a hitscan and find the hit entity.
     /// Has no side effects (the hitscan isn't animated, there is no damage dealt, e.c.t.)
     /// </summary>
-    public RayCastResults? ComputeHitscanVictim(Entity<NGHitscanComponent> hitscan, MapCoordinates from, Vector2 direction)
+    public RayCastResults? ComputeHitscanVictim(Entity<NGHitscanComponent> hitscan, EntityUid user, MapCoordinates from, Vector2 direction)
     {
-        var ray = new CollisionRay(from.Position, direction, (int)hitscan.Comp.CollisionMask);
-        return _physics.IntersectRay(from.MapId, ray, hitscan.Comp.MaxDistance).FirstOrNull();
+        var ray = new CollisionRay(from.Position, direction.Normalized(), (int)hitscan.Comp.CollisionMask);
+        var victims = _physics.IntersectRay(from.MapId, ray, hitscan.Comp.MaxDistance, user, false);
+        if (victims.Count() == 0)
+            return null;
+        return victims.MinBy(x => x.Distance);
     }
 
     /// <summary>
@@ -87,11 +91,11 @@ public abstract partial class HitscanSystem : EntitySystem
             return null;
         }
 
-        if (ComputeHitscanVictim(hitscan, from, direction) is not { } result)
+        if (ComputeHitscanVictim(hitscan, user, from, direction) is not { } result)
         {
             var hitPosition = from.Position + direction.Normalized() * hitscan.Comp.MaxDistance;
             var hitMapCoords = new MapCoordinates(hitPosition, to.MapId);
-            var hitCoords = _transform.ToCoordinates(user, hitMapCoords);;
+            var hitCoords = _transform.ToCoordinates(user, hitMapCoords);
             Del(hitscan);
             return new HitscanResult(hitCoords, null);
         }
