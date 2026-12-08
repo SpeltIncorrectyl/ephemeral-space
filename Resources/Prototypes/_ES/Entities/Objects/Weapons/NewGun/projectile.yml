@@ -1,0 +1,5 @@
+- type: entity
+  name: 9mm bullet
+  id: NGProjectile9mm
+  components:
+  - type: NGHitscan

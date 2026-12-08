@@ -61,7 +61,6 @@ public sealed partial class ShootSystem : EntitySystem
         return true;
     }
 
-
     public void TryShoot(Entity<NGGunComponent> gun, EntityUid user, EntityCoordinates target)
     {
         if (!CanShoot(gun, user))
@@ -71,6 +70,7 @@ public sealed partial class ShootSystem : EntitySystem
         RaiseLocalEvent(gun, ref ev3);
 
         SetShootDelay(gun);
+        Log.Debug("bang!");
     }
 }
 

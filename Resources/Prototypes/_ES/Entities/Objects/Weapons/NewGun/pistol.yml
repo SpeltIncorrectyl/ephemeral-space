@@ -30,3 +30,6 @@
   - type: ESCrosshairProvider
   - type: NGGun
     firerate: 3.5
+  - type: NGHitscanGun
+  - type: NGInnateHitscan
+    proto: NGProjectile9mm
