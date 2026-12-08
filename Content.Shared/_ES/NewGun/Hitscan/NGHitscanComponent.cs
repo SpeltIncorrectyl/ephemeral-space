@@ -2,6 +2,8 @@ using Content.Shared.Physics;
 using Robust.Shared.GameStates;
 using Robust.Shared.Physics.Dynamics;
 
+namespace Content.Shared._ES.NewGun.Hitscan;
+
 /// <summary>
 /// This marks the entity as a hitscan.
 /// </summary>
