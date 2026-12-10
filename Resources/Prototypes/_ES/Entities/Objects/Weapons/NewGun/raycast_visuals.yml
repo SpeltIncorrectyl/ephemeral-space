@@ -11,4 +11,4 @@
     - state: bullet
       shader: unshaded
   - type: NGProjectileVisuals
-    speed: 10
+    speed: 20

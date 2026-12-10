@@ -60,15 +60,15 @@ public sealed partial class ShootSystem : EntitySystem
         return true;
     }
 
-    public void TryShoot(Entity<NGGunComponent> gun, EntityUid user, MapCoordinates target)
+    /// <summary>
+    /// Call this on a gun after its been shot (if its hitscan, entity thrower, e.t.c).
+    /// It will set the shoot delay and raise an event to handle other things like ammo consumption.
+    /// </summary>
+    public void AfterShoot(Entity<NGGunComponent> gun, EntityUid user)
     {
-        if (!CanShoot(gun, user))
-            return;
-
-        var ev3 = new ShootEvent(user, target);
-        RaiseLocalEvent(gun, ref ev3);
-
         SetShootDelay(gun);
+        var ev = new AfterShootEvent(user);
+        RaiseLocalEvent(gun, ref ev);
     }
 }
 
@@ -85,7 +85,7 @@ public record struct AttemptGunShootEvent(EntityUid User, bool Cancelled = false
 public record struct AttemptUserShootEvent(EntityUid Gun, bool Cancelled = false);
 
 /// <summary>
-/// Raised on a gun when shooting.
+/// Raised on a gun after its been shot.
 /// </summary>
 [ByRefEvent]
-public record struct ShootEvent(EntityUid User, MapCoordinates Target);
+public record struct AfterShootEvent(EntityUid User);

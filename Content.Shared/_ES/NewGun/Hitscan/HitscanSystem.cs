@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Numerics;
 using Content.Shared._ES.NewGun.Fetch;
+using Content.Shared.Physics;
 using Robust.Shared.Map;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Systems;
@@ -16,12 +17,12 @@ public abstract partial class HitscanSystem : EntitySystem
     [Dependency] protected SharedTransformSystem Trans = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private FetchGunSystem _fetch = default!;
-    [Dependency] protected ShootSystem Shoot = default!;
+    [Dependency] private ShootSystem _shoot = default!;
 
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeAllEvent<RequestHitscanMessage>(OnRequestHitscan);
+        SubscribeAllEvent<RequestShootHitscanMessage>(OnRequestShootHitscan);
     }
 
     /// <summary>
@@ -62,149 +63,56 @@ public abstract partial class HitscanSystem : EntitySystem
     /// Compute a hitscan and find the hit entity.
     /// Has no side effects (the hitscan isn't animated, there is no damage dealt, e.c.t.)
     /// </summary>
-    public RayCastResults? ComputeHitscanVictim(Entity<NGHitscanComponent> hitscan, EntityUid user, MapCoordinates from, Vector2 direction)
+    public EntityUid? ComputeHitscanVictim(Entity<NGHitscanGunComponent> gun, EntityUid user, MapCoordinates target)
     {
-        var ray = new CollisionRay(from.Position, direction.Normalized(), (int)hitscan.Comp.CollisionMask);
-        var victims = _physics.IntersectRay(from.MapId, ray, hitscan.Comp.MaxDistance, user, false);
+        var userPos = Trans.ToMapCoordinates(Transform(user).Coordinates).Position;
+        var direction = (target.Position - userPos).Normalized();
+        var ray = new CollisionRay(userPos, direction, (int)gun.Comp.CollisionMask);
+        var victims = _physics.IntersectRay(target.MapId, ray, gun.Comp.MaxDistance, user, false);
         if (victims.Count() == 0)
             return null;
-        return victims.MinBy(x => x.Distance);
+        return victims.MinBy(x => x.Distance).HitEntity;
     }
 
-    /// <summary>
-    /// Compute the hitscan and find out who would be hit.
-    /// </summary>
-    public HitscanResult? ComputeHitscan(Entity<NGGunComponent, NGHitscanGunComponent> gun, EntityUid user, MapCoordinates target)
+    private void OnRequestShootHitscan(RequestShootHitscanMessage msg)
     {
-        var from = Trans.ToMapCoordinates(Transform(user).Coordinates);
-        if (from.MapId != target.MapId)
-        {
-            Log.Warning("Tried to hitscan target on another map.");
-            return null;
-        }
-        var direction = target.Position - from.Position;
-
-        if (SpawnHitscan(gun) is not { } hitscan)
-        {
-            Log.Warning("Failed to spawn hitscan");
-            return null;
-        }
-
-        if (ComputeHitscanVictim(hitscan, user, from, direction) is not { } result)
-        {
-            var hitPosition = from.Position + direction.Normalized() * hitscan.Comp.MaxDistance;
-            var hitCoords = new MapCoordinates(hitPosition, target.MapId);
-            Del(hitscan);
-            return new HitscanResult(hitCoords, null);
-        }
-
-        var hitCoords2 = new MapCoordinates(result.HitPos, target.MapId);
-        Del(hitscan);
-        return new HitscanResult(hitCoords2, result.HitEntity);
-    }
-
-    /// <summary>
-    /// Convert HitscanResult to NetHitscanResult.
-    /// </summary>
-    public NetHitscanResult ToNetHitscan(HitscanResult result)
-    {
-        return new NetHitscanResult(result.To, GetNetEntity(result.Victim));
-    }
-
-    /// <summary>
-    /// Convert NetHitscanResult to HitscanResult with local entities and coordinates.
-    /// </summary>
-    /// <param name="result"></param>
-    /// <returns></returns>
-    public HitscanResult ToLocalHitscan(NetHitscanResult result)
-    {
-        return new HitscanResult(result.To, GetEntity(result.Victim));
-    }
-
-    /// <summary>
-    /// Apply a HitscanResult to the game so it actually affects the world.
-    /// </summary>
-    public void ApplyHitscanResult(EntityUid user, HitscanResult result)
-    {
+        var user = GetEntity(msg.User);
         if (_fetch.GetGun(user) is not { } gun)
             return;
-
+        if (!_shoot.CanShoot(gun, user))
+            return;
         if (GetHitscanGun(gun) is not { } hitscanGun)
             return;
+        var maybeVictim = GetEntity(msg.Victim);
+        if (maybeVictim is { } victim)
+            maybeVictim = EvaluateHitscan((hitscanGun.Owner, hitscanGun.Comp2), user, victim);
+        var target = msg.Target;
+
+        if (maybeVictim is { } victim2)
+            target = Trans.ToMapCoordinates(Transform(victim2).Coordinates);
 
         if (SpawnHitscan(hitscanGun) is not { } hitscan)
-            return;
-
-        if (result.Victim is { } victim)
         {
-            var ev1 = new HitscanHitEvent(victim);
+            Log.Warning($"Failed to spawn hitscan for hitscan gun entity {hitscanGun.Owner}.");
+            return;
+        }
+
+        if (maybeVictim is { } victim3)
+        {
+            var ev1 = new HitscanHitEvent(victim3);
             RaiseLocalEvent(hitscan, ref ev1);
         }
 
-        var ev2 = new HitscanEvent(Trans.ToMapCoordinates(Transform(user).Coordinates), result.To);
+        var from = Trans.ToMapCoordinates(Transform(user).Coordinates);
+        var ev2 = new HitscanEvent(from, target);
         RaiseLocalEvent(hitscan, ref ev2);
 
         Del(hitscan);
+
+        _shoot.AfterShoot(gun, user);
     }
 
-    /// <summary>
-    /// The original hitscan for a gun attempt is orignally sent by the client.
-    /// Then the client and server both evaluate it. 
-    /// The client obviously trusts itself and will not modify the hitscan.
-    /// The server will recompute the hitscan.
-    /// </summary>
-    protected abstract HitscanResult? EvaluateHitscan(EntityUid shooter, Entity<NGGunComponent, NGHitscanGunComponent> gun, HitscanResult result);
-
-    private void OnRequestHitscan(RequestHitscanMessage msg, EntitySessionEventArgs args)
-    {
-        if (args.SenderSession.AttachedEntity is not { } shooter)
-            return;
-
-        if (_fetch.GetGun(shooter) is not { } gun)
-            return;
-        if (!Shoot.CanShoot(gun, shooter))
-            return;
-        if (GetHitscanGun(gun) is not { } hitscanGun)
-            return;
-
-        var hitscan = ToLocalHitscan(msg.Result);
-        if (EvaluateHitscan(shooter, hitscanGun, hitscan) is not { } evaluatedHitscan)
-            return;
-        ApplyHitscanResult(shooter, evaluatedHitscan);
-        AfterSuccessfulHitscanRequest(shooter, hitscanGun, hitscan.To);
-    }
-
-    protected virtual void AfterSuccessfulHitscanRequest(EntityUid shooter, Entity<NGGunComponent, NGHitscanGunComponent> gun, MapCoordinates target)
-    {
-
-    }
-
-    [SubscribeLocalEvent]
-    private void OnGetHitscan(Entity<NGInnateHitscanComponent> gun, ref GetHitscanEvent args)
-    {
-        args.Proto ??= gun.Comp.Proto;
-    }
-}
-
-/// <summary>
-/// The results of a hitscan, including the destination and the victim.
-/// Does not include user or start position.
-/// </summary>
-public record struct HitscanResult(MapCoordinates To, EntityUid? Victim);
-
-/// <summary>
-/// HitscanResult with NetEntity so it can be understood by both client/server.
-/// </summary>
-[Serializable, NetSerializable]
-public record struct NetHitscanResult(MapCoordinates To, NetEntity? Victim);
-
-/// <summary>
-/// A message from cliet to itself/server requesting for a simulated hitscan to be applied to the world.
-/// </summary>
-[Serializable, NetSerializable]
-public sealed partial class RequestHitscanMessage(NetHitscanResult result) : EntityEventArgs
-{
-    public readonly NetHitscanResult Result = result;
+    protected abstract EntityUid? EvaluateHitscan(Entity<NGHitscanGunComponent> gun, EntityUid user, EntityUid victim);
 }
 
 /// <summary>
@@ -224,3 +132,19 @@ public record struct HitscanHitEvent(EntityUid Victim);
 /// </summary>
 [ByRefEvent]
 public record struct HitscanEvent(MapCoordinates From, MapCoordinates To);
+
+/// <summary>
+/// This message is raised when a client wants to shoot a hitscan.
+/// The victim is an optional field, which is the entity they hit.
+/// Sometimes they shoot out into space and hit nothing so in that case it is null.
+/// The target is where they clicked and if there is no victim then the hitscan visual is spawned in that direction.
+/// Interestingly, we don't send a gun entity because the server can figure that out on its own.
+/// And if it does that then the client can't spoof it and shoot someone with a gun they don't control.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed partial class RequestShootHitscanMessage(NetEntity user, NetEntity? victim, MapCoordinates target) : EntityEventArgs
+{
+    public NetEntity User = user;
+    public NetEntity? Victim = victim;
+    public MapCoordinates Target = target;
+}

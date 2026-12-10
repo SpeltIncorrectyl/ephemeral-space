@@ -12,9 +12,13 @@ using Robust.Shared.Timing;
 namespace Content.Client._ES.NewGun;
 
 /// <summary>
-/// Clienside system that listens to input and sets the trigger as pulled;
+/// As far as the server is concerned, all guns are semi-automatic and they shoot when the client decides to pull the trigger.
+/// Of course there are automatic guns which fire continuously but as far as the sever is concerned the client is just spamming the trigger.
+/// 
+/// Semi-automatic means the client will only try to pull the trigger the first time the mouse is pressed.
+/// Automatic means the client will pull the trigger every time the gun can shoot while the mouse is pressed.
 /// </summary>
-public sealed partial class ClientGunSystem : EntitySystem
+public sealed partial class ClientTriggerSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPlayerManager _player = default!;
@@ -38,6 +42,9 @@ public sealed partial class ClientGunSystem : EntitySystem
         if (_fetch.GetGun(user) is not { } gun)
             return;
 
+        if (!_shoot.CanShoot(gun, user))
+            return;
+
         var shootKey = gun.Comp.PrimaryUseKey ? EngineKeyFunctions.Use : EngineKeyFunctions.UseSecondary;
         var isShootKeyHeld = _input.CmdStates.GetState(shootKey) == BoundKeyState.Down;
 
@@ -56,9 +63,8 @@ public sealed partial class ClientGunSystem : EntitySystem
         if (GetTarget() is not { } target)
             return;
 
-        // this is not networked, the ShootEvent will only be raised on the client
-        // the networking is to be done by whoever handles the event
-        _shoot.TryShoot(gun, user, target);
+        var ev = new PulledTriggerEvent(user, target);
+        RaiseLocalEvent(gun, ref ev);
     }
 
     /// <summary>
@@ -72,3 +78,9 @@ public sealed partial class ClientGunSystem : EntitySystem
         return mousePos;
     }
 }
+
+/// <summary>
+/// An event which never leaves the client for when the client pulls the trigger on their gun.
+/// </summary>
+[ByRefEvent]
+public record struct PulledTriggerEvent(EntityUid User, MapCoordinates Target);

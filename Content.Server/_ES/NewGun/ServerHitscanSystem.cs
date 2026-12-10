@@ -6,20 +6,9 @@ namespace Content.Server._ES.NewGun;
 
 public sealed partial class ServerHitscanSystem : HitscanSystem
 {
-    protected override HitscanResult? EvaluateHitscan(EntityUid shooter, Entity<NGGunComponent, NGHitscanGunComponent> gun, HitscanResult result)
+    protected override EntityUid? EvaluateHitscan(Entity<NGHitscanGunComponent> gun, EntityUid user, EntityUid victim)
     {
-        // if there is no target don't even bother correcting it
-        if (result.Victim is not { } victim)
-            return result;
-
         // aim for the client's reported victim and see what we actually hit
-        return ComputeHitscan(gun, shooter, Trans.ToMapCoordinates(Transform(victim).Coordinates));
-    }
-
-    protected override void AfterSuccessfulHitscanRequest(EntityUid shooter, Entity<NGGunComponent, NGHitscanGunComponent> gun, MapCoordinates target)
-    {
-        // the client already did try shoot
-        // now do it on the server to process things like ammo and shoot delay
-        Shoot.TryShoot(gun, shooter, target);
+        return ComputeHitscanVictim(gun, user, Trans.ToMapCoordinates(Transform(victim).Coordinates));
     }
 }

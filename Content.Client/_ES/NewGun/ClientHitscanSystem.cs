@@ -5,38 +5,24 @@ using Robust.Shared.Timing;
 
 namespace Content.Client._ES.NewGun;
 
+/// <summary>
+/// Client-side system that listens to <see cref="PullTriggerEvent"/> on a <see cref="NGHitscanGunComponent"/> and performs a hitscan shoot.
+/// 'Hitscan shoot' is a message that is predicted and sent to the server for shooting a hitscan at a specific entity or missing.
+/// There are other ways a gun can be shot, like shooting a grenade out of a grenade launcher, but these get different messages.
+/// They all respond to the <see cref="PullTriggerEvent"/> though.
+/// </summary>
 public sealed partial class ClientHitscanSystem : HitscanSystem
 {
-    [Dependency] private IGameTiming _timing = default!;
-
-    /// <summary>
-    /// Actually shoot a hitscan bullet.
-    /// This is only on the client because only the client is supposed to innitiate a hitscan attempt.
-    /// </summary>
-    public void PerformHitscan(Entity<NGGunComponent, NGHitscanGunComponent> gun, EntityUid user, MapCoordinates target)
-    {
-        if (!_timing.IsFirstTimePredicted)
-            return;
-
-        if (ComputeHitscan(gun, user, target) is not { } result)
-            return;
-
-        var netResult = ToNetHitscan(result);
-        RaisePredictiveEvent(new RequestHitscanMessage(netResult));
-    }
-
-    protected override HitscanResult? EvaluateHitscan(EntityUid shooter, Entity<NGGunComponent, NGHitscanGunComponent> gun, HitscanResult result)
-    {
-        // always believe ourselves
-        return result;
-    }
-
     [SubscribeLocalEvent]
-    private void OnShoot(Entity<NGGunComponent> gun, ref ShootEvent args)
+    private void OnTriggerPulled(Entity<NGHitscanGunComponent> gun, ref PulledTriggerEvent args)
     {
-        if (GetHitscanGun(gun) is not { } hitscanGun)
-            return;
+        var victim = ComputeHitscanVictim(gun, args.User, args.Target);
+        RaisePredictiveEvent(new RequestShootHitscanMessage(GetNetEntity(args.User), GetNetEntity(victim), args.Target));
+    }
 
-        PerformHitscan(hitscanGun, args.User, args.Target);
+    protected override EntityUid? EvaluateHitscan(Entity<NGHitscanGunComponent> gun, EntityUid user, EntityUid victim)
+    {
+        // we don't need to double check our own hitscan
+        return victim;
     }
 }
