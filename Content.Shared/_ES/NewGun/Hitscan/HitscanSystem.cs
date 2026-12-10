@@ -74,6 +74,8 @@ public abstract partial class HitscanSystem : EntitySystem
         return victims.MinBy(x => x.Distance).HitEntity;
     }
 
+    protected abstract EntityUid? EvaluateHitscan(Entity<NGHitscanGunComponent> gun, EntityUid user, EntityUid victim);
+
     private void OnRequestShootHitscan(RequestShootHitscanMessage msg)
     {
         var user = GetEntity(msg.User);
@@ -112,7 +114,11 @@ public abstract partial class HitscanSystem : EntitySystem
         _shoot.AfterShoot(gun, user);
     }
 
-    protected abstract EntityUid? EvaluateHitscan(Entity<NGHitscanGunComponent> gun, EntityUid user, EntityUid victim);
+    [SubscribeLocalEvent]
+    private void OnGetHitscan(Entity<NGInnateHitscanComponent> ent, ref GetHitscanEvent args)
+    {
+        args.Proto ??= ent.Comp.Proto;
+    }
 }
 
 /// <summary>

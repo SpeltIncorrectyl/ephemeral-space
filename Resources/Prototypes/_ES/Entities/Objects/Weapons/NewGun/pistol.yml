@@ -28,7 +28,7 @@
   - type: Appearance
   - type: ESCrosshairProvider
   - type: NGGun
-    firerate: 3.5
+    firerate: 1
     semiAutomatic: true
   - type: NGHitscanGun
   - type: NGInnateHitscan
