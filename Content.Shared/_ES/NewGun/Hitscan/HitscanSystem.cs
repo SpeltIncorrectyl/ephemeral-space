@@ -88,7 +88,10 @@ public abstract partial class HitscanSystem : EntitySystem
         var maybeVictim = GetEntity(msg.Victim);
         if (maybeVictim is { } victim)
             maybeVictim = EvaluateHitscan((hitscanGun.Owner, hitscanGun.Comp2), user, victim);
-        var target = msg.Target;
+
+        var from = Trans.ToMapCoordinates(Transform(user).Coordinates);
+        var direction = (msg.Target.Position - from.Position).Normalized();
+        var target = new MapCoordinates(from.Position + direction * hitscanGun.Comp2.MaxDistance, from.MapId);
 
         if (maybeVictim is { } victim2)
             target = Trans.ToMapCoordinates(Transform(victim2).Coordinates);
@@ -105,8 +108,7 @@ public abstract partial class HitscanSystem : EntitySystem
             RaiseLocalEvent(hitscan, ref ev1);
         }
 
-        var from = Trans.ToMapCoordinates(Transform(user).Coordinates);
-        var ev2 = new HitscanEvent(from, target);
+        var ev2 = new HitscanEvent(from, target, user);
         RaiseLocalEvent(hitscan, ref ev2);
 
         Del(hitscan);
@@ -137,7 +139,7 @@ public record struct HitscanHitEvent(EntityUid Victim);
 /// 
 /// </summary>
 [ByRefEvent]
-public record struct HitscanEvent(MapCoordinates From, MapCoordinates To);
+public record struct HitscanEvent(MapCoordinates From, MapCoordinates To, EntityUid User);
 
 /// <summary>
 /// This message is raised when a client wants to shoot a hitscan.

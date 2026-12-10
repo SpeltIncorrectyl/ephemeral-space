@@ -45,10 +45,8 @@ public sealed partial class ProjectileVisualsSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnHitscan(Entity<NGHitscanComponent> entity, ref HitscanEvent args)
+    private void OnHitscan(Entity<NGHitscanProjectileVisualsComponent> entity, ref HitscanEvent args)
     {
-        if (!TryComp<NGHitscanProjectileVisualsComponent>(entity, out var hitscanVisualsComp))
-            return;
-        SpawnProjectileVisual(hitscanVisualsComp.Proto, args.From, args.To);
+        SpawnProjectileVisual(entity.Comp.Proto, args.From, args.To);
     }
 }
